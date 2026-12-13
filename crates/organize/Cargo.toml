@@ -1,5 +1,5 @@
 [package]
-name = "pdfcraft-organize"
+name = "werdenspdf-organize"
 description = "Page and document-structure edits: rotate, delete, move, insert pages; document info"
 version.workspace = true
 edition.workspace = true
@@ -9,11 +9,11 @@ license.workspace = true
 workspace = true
 
 [dependencies]
-pdfcraft-content = { workspace = true }
-pdfcraft-cos = { workspace = true }
-pdfcraft-model = { workspace = true }
+werdenspdf-content = { workspace = true }
+werdenspdf-cos = { workspace = true }
+werdenspdf-model = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-pdfcraft-oracle = { workspace = true }
+werdenspdf-oracle = { workspace = true }
 hayro-syntax = { workspace = true }

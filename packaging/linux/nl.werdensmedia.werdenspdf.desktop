@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Werdens PDF
+GenericName=PDF Editor
+Comment=Read, organize, combine, split and secure PDFs
+Exec=werdenspdf %U
+TryExec=werdenspdf
+Icon=nl.werdensmedia.werdenspdf
+Terminal=false
+StartupNotify=true
+StartupWMClass=nl.werdensmedia.werdenspdf
+Categories=Office;Viewer;
+Keywords=pdf;viewer;editor;annotate;sign;forms;merge;split;
+MimeType=application/pdf;

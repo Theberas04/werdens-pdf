@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, OnceLock};
 
-use pdfcraft_cos::{SaveOptions, write_incremental};
-use pdfcraft_render::{DocInfo, RenderConfig, RenderPool};
+use werdenspdf_cos::{SaveOptions, write_incremental};
+use werdenspdf_render::{DocInfo, RenderConfig, RenderPool};
 
 use crate::history::Editor;
 use crate::{
@@ -35,16 +35,16 @@ pub struct Document {
     /// Why the document cannot be edited (e.g. encryption), if so.
     pub read_only_reason: Option<String>,
     /// Interactive form fields of the current state (empty without a form).
-    pub form: Arc<Vec<pdfcraft_forms::Field>>,
-    pub(crate) marker_scan: OnceLock<pdfcraft_edit::MarkerScan>,
-    pub(crate) links: OnceLock<Vec<pdfcraft_annot::links::LinkItem>>,
+    pub form: Arc<Vec<werdenspdf_forms::Field>>,
+    pub(crate) marker_scan: OnceLock<werdenspdf_edit::MarkerScan>,
+    pub(crate) links: OnceLock<Vec<werdenspdf_annot::links::LinkItem>>,
     /// Signature fields, validated against the session's trust store (Signatures panel).
     pub signatures: Arc<Vec<SignatureInfo>>,
     pub(crate) trust: Arc<TrustStore>,
     /// The words signature status layers are drawn with (the session's, see
     /// [`Session::set_signature_captions`](crate::Session::set_signature_captions)).
     pub(crate) captions: Arc<StatusCaptions>,
-    pub(crate) sig_cache: Arc<pdfcraft_sign::DigestCache>,
+    pub(crate) sig_cache: Arc<werdenspdf_sign::DigestCache>,
     pub(crate) editor: Option<Editor>,
     pub(crate) config: RenderConfig,
     /// What field scripts printed or asked for (see [`Session::take_js_output`]).
@@ -55,10 +55,10 @@ pub struct Document {
     /// How its page actions and timers show it while it is read (see [`Session::show_page`](crate::Session::show_page)).
     pub(crate) live: crate::live_scripts::LiveView,
     /// Dynamic XFA forms: what laying the template out produced (pages and fields are
-    /// PdfCraft's; Adobe's viewers draw the form from the XFA packets themselves).
+    /// Werdens PDF's; Adobe's viewers draw the form from the XFA packets themselves).
     pub xfa: Option<XfaLayout>,
     /// The parsed template of a laid-out XFA form, for its scripts.
-    pub(crate) xfa_template: Option<Arc<pdfcraft_xfa::model::Template>>,
+    pub(crate) xfa_template: Option<Arc<werdenspdf_xfa::model::Template>>,
     /// A script of the XFA form ran away, so its scripts are off (see [`Document::xfa_scripts_off`]).
     pub(crate) xfa_scripts_off: bool,
     /// SOM paths of the XFA fields whose exit scripts ran with a value change ([`xfa::on_changes`])
@@ -92,22 +92,22 @@ pub enum EditNotice {
     Undrawn(TextNotice),
     /// Remove background couldn't turn back on the white backdrop these pages (0-based,
     /// ascending) paint themselves: their content changed after the background replaced it, so
-    /// turning it on could paint over something (`pdfcraft_edit::backdrops_left_off`). They look
+    /// turning it on could paint over something (`werdenspdf_edit::backdrops_left_off`). They look
     /// the same on white paper.
     BackdropsLeftOff { pages: Vec<usize> },
     /// Applying redactions left these places as they were, and they still hold the removed text
     /// (bookmark titles, attachments, the comments that remain, XMP on other objects; see
     /// [`RedactionElsewhere`](crate::RedactionElsewhere)). Only when one is counted, or the text
     /// couldn't be searched for.
-    RedactionElsewhere(pdfcraft_redact::Elsewhere),
+    RedactionElsewhere(werdenspdf_redact::Elsewhere),
     /// Applying redactions removed the document's XMP packet, which held the removed text and
     /// said the file conforms to PDF/A or PDF/UA: each claim was written back in a packet of its
     /// own, or lost (see [`RedactionIdentification`](crate::RedactionIdentification)).
-    RedactionIdentification(pdfcraft_redact::Identification),
+    RedactionIdentification(werdenspdf_redact::Identification),
 }
 
 /// The standards whose identification `id` has as `claim`: "PDF/A", "PDF/UA" or both, joined.
-pub(crate) fn standards_with(id: &pdfcraft_redact::Identification, claim: pdfcraft_redact::Claim) -> Option<String> {
+pub(crate) fn standards_with(id: &werdenspdf_redact::Identification, claim: werdenspdf_redact::Claim) -> Option<String> {
     let names: Vec<&str> = [("PDF/A", id.pdfa), ("PDF/UA", id.pdfua)].into_iter().filter(|(_, c)| *c == claim).map(|(n, _)| n).collect();
     (!names.is_empty()).then(|| names.join(" and "))
 }
@@ -126,7 +126,7 @@ impl std::fmt::Display for EditNotice {
             }
             EditNotice::RedactionElsewhere(e) => elsewhere_text(e, f),
             EditNotice::RedactionIdentification(id) => {
-                use pdfcraft_redact::Claim;
+                use werdenspdf_redact::Claim;
                 write!(f, "the document's XMP metadata held the redacted text and was removed")?;
                 if let Some(kept) = standards_with(id, Claim::Kept) {
                     write!(f, "; its {kept} identification was written back on its own")?;
@@ -141,7 +141,7 @@ impl std::fmt::Display for EditNotice {
 }
 
 /// [`EditNotice::RedactionElsewhere`] in words (English; the interface has its own wording).
-fn elsewhere_text(e: &pdfcraft_redact::Elsewhere, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+fn elsewhere_text(e: &werdenspdf_redact::Elsewhere, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
     let count = |n: usize, one: &str, many: &str| match n {
         0 => None,
         1 => Some(format!("1 {one}")),
@@ -183,7 +183,7 @@ pub(crate) fn page_runs(pages: &[usize]) -> String {
 
 /// Text an edit stored as typed but drew with `?` in place of `ch`, because the font it is drawn
 /// with (a form field's, or the standard fonts for comments) can't draw that character. Acrobat
-/// keeps such text too, drawing it with fonts PdfCraft can't embed yet.
+/// keeps such text too, drawing it with fonts Werdens PDF can't embed yet.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TextNotice {
     /// The form field's full name, or `None` for a comment.
@@ -200,7 +200,7 @@ pub struct TextNotice {
 /// ([`Document::space_audit_job`]).
 pub struct SpaceAuditJob {
     /// The document as the editor holds it; `None` when the document can't be read for editing.
-    cos: Option<pdfcraft_cos::Document>,
+    cos: Option<werdenspdf_cos::Document>,
     size: u64,
 }
 
@@ -218,7 +218,7 @@ impl std::fmt::Display for TextNotice {
         match (&self.field, self.redrawn_elsewhere) {
             (Some(name), true) => write!(
                 f,
-                "form field {name:?} (page {page}) holds {ch}, which its font can't draw: the value is saved, PdfCraft shows ? in its place, and other PDF viewers redraw the field from the value"
+                "form field {name:?} (page {page}) holds {ch}, which its font can't draw: the value is saved, Werdens PDF shows ? in its place, and other PDF viewers redraw the field from the value"
             ),
             (Some(name), false) => write!(
                 f,
@@ -233,26 +233,26 @@ impl std::fmt::Display for TextNotice {
 }
 
 /// What `next` drew with `?` that `prev` didn't (a new or redrawn appearance carrying
-/// `pdfcraft_fonts::UNDRAWN_MARK`), one notice per field or comment, in page order.
-pub(crate) fn undrawn_notices(prev: &pdfcraft_cos::Document, next: &pdfcraft_cos::Document) -> Vec<TextNotice> {
-    let Ok(pages) = pdfcraft_annot::page_refs(next) else { return Vec::new() };
-    let redrawn_elsewhere = pdfcraft_forms::need_appearances(next);
-    let mut names: Option<std::collections::HashMap<pdfcraft_cos::ObjRef, String>> = None;
+/// `werdenspdf_fonts::UNDRAWN_MARK`), one notice per field or comment, in page order.
+pub(crate) fn undrawn_notices(prev: &werdenspdf_cos::Document, next: &werdenspdf_cos::Document) -> Vec<TextNotice> {
+    let Ok(pages) = werdenspdf_annot::page_refs(next) else { return Vec::new() };
+    let redrawn_elsewhere = werdenspdf_forms::need_appearances(next);
+    let mut names: Option<std::collections::HashMap<werdenspdf_cos::ObjRef, String>> = None;
     let mut out: Vec<TextNotice> = Vec::new();
     for (page, p) in pages.iter().enumerate() {
         let annots = next.get(*p).as_dict().and_then(|d| d.get(b"Annots").cloned()).map(|a| next.resolve(&a));
-        for r in annots.as_deref().and_then(pdfcraft_cos::Object::as_array).into_iter().flatten().filter_map(pdfcraft_cos::Object::as_ref) {
+        for r in annots.as_deref().and_then(werdenspdf_cos::Object::as_array).into_iter().flatten().filter_map(werdenspdf_cos::Object::as_ref) {
             let now = next.get(r);
             let Some(d) = now.as_dict() else { continue };
-            let Some(ch) = pdfcraft_fonts::undrawn_mark(d) else { continue };
+            let Some(ch) = werdenspdf_fonts::undrawn_mark(d) else { continue };
             // Only what this edit drew: a new annotation, or a new appearance.
             let was = prev.get(r);
-            if was.as_dict().is_some_and(|w| w.get(b"AP") == d.get(b"AP") && pdfcraft_fonts::undrawn_mark(w) == Some(ch)) {
+            if was.as_dict().is_some_and(|w| w.get(b"AP") == d.get(b"AP") && werdenspdf_fonts::undrawn_mark(w) == Some(ch)) {
                 continue;
             }
             let field = (d.name(b"Subtype") == Some(b"Widget")).then(|| {
                 let names = names.get_or_insert_with(|| {
-                    pdfcraft_forms::fields(next)
+                    werdenspdf_forms::fields(next)
                         .into_iter()
                         .flat_map(|f| f.widgets.iter().map(|w| (w.obj, f.name.clone())).collect::<Vec<_>>())
                         .collect()
@@ -272,7 +272,7 @@ impl Document {
     /// The places the last edit's applied redactions left that still hold the removed text
     /// ([`EditNotice::RedactionElsewhere`]), or `None` when there are none or the last edit
     /// applied none.
-    pub fn redaction_elsewhere(&self) -> Option<pdfcraft_redact::Elsewhere> {
+    pub fn redaction_elsewhere(&self) -> Option<werdenspdf_redact::Elsewhere> {
         self.edit_notices.iter().find_map(|n| match n {
             EditNotice::RedactionElsewhere(e) => Some(*e),
             _ => None,
@@ -282,7 +282,7 @@ impl Document {
     /// What became of the PDF/A and PDF/UA identification when the last edit's applied
     /// redactions removed the document's XMP packet ([`EditNotice::RedactionIdentification`]),
     /// or `None` when no packet that made such a claim was removed.
-    pub fn redaction_identification(&self) -> Option<pdfcraft_redact::Identification> {
+    pub fn redaction_identification(&self) -> Option<werdenspdf_redact::Identification> {
         self.edit_notices.iter().find_map(|n| match n {
             EditNotice::RedactionIdentification(id) => Some(*id),
             _ => None,
@@ -314,29 +314,29 @@ impl Document {
     }
 
     /// The backdrop `page` (0-based) paints itself, which hides a background (Add Background).
-    pub fn page_backdrop(&self, page: usize) -> Option<pdfcraft_edit::Backdrop> {
-        self.editor.as_ref().and_then(|e| pdfcraft_edit::page_backdrop(&e.cos, page).ok().flatten())
+    pub fn page_backdrop(&self, page: usize) -> Option<werdenspdf_edit::Backdrop> {
+        self.editor.as_ref().and_then(|e| werdenspdf_edit::page_backdrop(&e.cos, page).ok().flatten())
     }
 
     /// [`Self::page_backdrop`] for each of `pages`, in order, walking the page tree once: the
     /// way to check many pages. A page out of range has none.
-    pub fn page_backdrops(&self, pages: &[usize]) -> Vec<Option<pdfcraft_edit::Backdrop>> {
+    pub fn page_backdrops(&self, pages: &[usize]) -> Vec<Option<werdenspdf_edit::Backdrop>> {
         match &self.editor {
-            Some(e) => pdfcraft_edit::page_backdrops(&e.cos, pages),
+            Some(e) => werdenspdf_edit::page_backdrops(&e.cos, pages),
             None => vec![None; pages.len()],
         }
     }
 
     /// Edit a PDF: the images `page` draws (0-based).
-    pub fn page_images(&self, page: usize) -> Vec<pdfcraft_edit::PageImage> {
-        self.editor.as_ref().and_then(|e| pdfcraft_edit::page_images(&e.cos, page).ok()).unwrap_or_default()
+    pub fn page_images(&self, page: usize) -> Vec<werdenspdf_edit::PageImage> {
+        self.editor.as_ref().and_then(|e| werdenspdf_edit::page_images(&e.cos, page).ok()).unwrap_or_default()
     }
 
     /// Mixed editable objects on one page. Source inventories are zero-based and added items
     /// appear once. Rectangles are user-space points, independent of the viewer's zoom.
     pub fn editable_objects(&self, page: usize) -> Result<Vec<EditableObject>, String> {
         let editor = self.editor.as_ref().ok_or("the document can't be read")?;
-        pdfcraft_edit::editable_objects(&editor.cos, page).map_err(|e| e.to_string())
+        werdenspdf_edit::editable_objects(&editor.cos, page).map_err(|e| e.to_string())
     }
 
     /// Displayed top-left-origin motion to a user-space vector. Use the linear map only,
@@ -366,7 +366,7 @@ impl Document {
         if img.is_form {
             return Err("grouped Form artwork is not a bitmap; Save Image As is only available for raster images".into());
         }
-        pdfcraft_create::image_file(&editor.cos, img.object.ok_or("the image has no object")?)
+        werdenspdf_create::image_file(&editor.cos, img.object.ok_or("the image has no object")?)
     }
 
     /// Edit text: whether grouped artwork `index` on `page` (0-based, as [`Self::page_images`]
@@ -375,11 +375,11 @@ impl Document {
     /// opened or a page that can't be read.
     pub fn grouped_text_at(&self, page: usize, index: usize) -> bool {
         let Some(editor) = self.editor.as_ref() else { return false };
-        crate::guard(|| pdfcraft_edit::text::forms::grouped_text_at(&editor.cos, page, index)).is_ok_and(|r| r.is_ok_and(|yes| yes))
+        crate::guard(|| werdenspdf_edit::text::forms::grouped_text_at(&editor.cos, page, index)).is_ok_and(|r| r.is_ok_and(|yes| yes))
     }
 
     /// Edit a PDF ▸ Edit text: the paragraphs on `page` (0-based).
-    pub fn text_blocks(&self, page: usize) -> Vec<pdfcraft_edit::TextBlock> {
+    pub fn text_blocks(&self, page: usize) -> Vec<werdenspdf_edit::TextBlock> {
         self.editor.as_ref().and_then(|e| e.text_blocks(page).ok()).map(|b| b.as_ref().clone()).unwrap_or_default()
     }
 
@@ -454,19 +454,19 @@ impl Document {
     }
 
     /// Edit a PDF ▸ Edit text: the lines of existing text on `page` (0-based).
-    pub fn text_lines(&self, page: usize) -> Vec<pdfcraft_edit::TextLine> {
-        self.editor.as_ref().and_then(|e| pdfcraft_edit::text_lines(&e.cos, page).ok()).unwrap_or_default()
+    pub fn text_lines(&self, page: usize) -> Vec<werdenspdf_edit::TextLine> {
+        self.editor.as_ref().and_then(|e| werdenspdf_edit::text_lines(&e.cos, page).ok()).unwrap_or_default()
     }
 
     /// The form's calculation order: its calculated fields in the order they calculate, what each
     /// formula reads, what is wrong with the order, and the order Fix order writes.
     pub fn calculation_order(&self) -> CalculationOrder {
-        self.editor.as_ref().map(|e| pdfcraft_forms::calculation_order(&e.cos, &self.form)).unwrap_or_default()
+        self.editor.as_ref().map(|e| werdenspdf_forms::calculation_order(&e.cos, &self.form)).unwrap_or_default()
     }
 
     /// Page properties ▸ Tab order: each page's tab order, in page order.
     pub fn tab_orders(&self) -> Vec<TabOrder> {
-        self.editor.as_ref().map(|e| pdfcraft_forms::tab_orders(&e.cos)).unwrap_or_default()
+        self.editor.as_ref().map(|e| werdenspdf_forms::tab_orders(&e.cos)).unwrap_or_default()
     }
 
     /// Add alternate text: the figures, in document order.
@@ -480,7 +480,7 @@ impl Document {
     }
 
     /// Marked-content items directly owned by one reachable indirect structure tag.
-    pub fn tag_content(&self, object: pdfcraft_cos::ObjRef) -> Result<Vec<a11y::TagContentItem>, a11y::TagError> {
+    pub fn tag_content(&self, object: werdenspdf_cos::ObjRef) -> Result<Vec<a11y::TagContentItem>, a11y::TagError> {
         self.editor.as_ref().map(|e| a11y::tag_content(&e.cos, object)).unwrap_or_else(|| Ok(Vec::new()))
     }
 
@@ -524,7 +524,7 @@ impl Document {
     }
 
     pub fn initial_view(&self) -> InitialView {
-        self.editor.as_ref().map(|e| pdfcraft_organize::initial_view(&e.cos)).unwrap_or_default()
+        self.editor.as_ref().map(|e| werdenspdf_organize::initial_view(&e.cos)).unwrap_or_default()
     }
 
     /// Signed: at least one signature field holds a signature.
@@ -541,7 +541,7 @@ impl Document {
     /// engine's own check (it, and every reply that would go with it, unlocked), for a Delete
     /// command to ask before it is offered.
     pub fn annotation_deletable(&self, page: usize, index: usize) -> bool {
-        self.editor.as_ref().is_some_and(|e| pdfcraft_annot::deletable(&e.cos, page, index).is_ok())
+        self.editor.as_ref().is_some_and(|e| werdenspdf_annot::deletable(&e.cos, page, index).is_ok())
     }
 
     pub fn can_undo(&self) -> Option<&str> {
@@ -573,7 +573,7 @@ impl Document {
     }
 
     /// What the opening password allows; `None` when the document is not encrypted.
-    pub fn permissions(&self) -> Option<pdfcraft_cos::Permissions> {
+    pub fn permissions(&self) -> Option<werdenspdf_cos::Permissions> {
         self.editor.as_ref().and_then(|e| e.cos.permissions())
     }
 
@@ -626,30 +626,30 @@ impl Document {
                     .map(|e| {
                         #[cfg(test)]
                         record_marker_scan();
-                        pdfcraft_edit::scan_markers(&e.cos)
+                        werdenspdf_edit::scan_markers(&e.cos)
                     })
                     .unwrap_or_default()
             })
             .marks
     }
 
-    /// The headers and footers Update can tell apart (`pdfcraft_edit::header_footers`).
-    pub fn header_footers(&self) -> Vec<pdfcraft_edit::HeaderFooterMark> {
-        self.editor.as_ref().map(|e| pdfcraft_edit::header_footers(&e.cos)).unwrap_or_default()
+    /// The headers and footers Update can tell apart (`werdenspdf_edit::header_footers`).
+    pub fn header_footers(&self) -> Vec<werdenspdf_edit::HeaderFooterMark> {
+        self.editor.as_ref().map(|e| werdenspdf_edit::header_footers(&e.cos)).unwrap_or_default()
     }
 
-    /// The header and footer added last to page `page` (`pdfcraft_edit::newest_header_footer`).
-    pub fn newest_header_footer(&self, page: usize) -> Option<Option<pdfcraft_edit::HeaderFooter>> {
-        self.editor.as_ref().and_then(|e| pdfcraft_edit::newest_header_footer(&e.cos, page))
+    /// The header and footer added last to page `page` (`werdenspdf_edit::newest_header_footer`).
+    pub fn newest_header_footer(&self, page: usize) -> Option<Option<werdenspdf_edit::HeaderFooter>> {
+        self.editor.as_ref().and_then(|e| werdenspdf_edit::newest_header_footer(&e.cos, page))
     }
 
-    /// Pages whose header and footer records no settings (`pdfcraft_edit::unrecorded_header_footer_pages`).
+    /// Pages whose header and footer records no settings (`werdenspdf_edit::unrecorded_header_footer_pages`).
     pub fn unrecorded_header_footer_pages(&self) -> Vec<usize> {
-        self.editor.as_ref().map(|e| pdfcraft_edit::unrecorded_header_footer_pages(&e.cos)).unwrap_or_default()
+        self.editor.as_ref().map(|e| werdenspdf_edit::unrecorded_header_footer_pages(&e.cos)).unwrap_or_default()
     }
 
     /// Text and images added with Edit a PDF ▸ Add content (still editable).
-    pub fn added(&self) -> &[pdfcraft_edit::Added] {
+    pub fn added(&self) -> &[werdenspdf_edit::Added] {
         &self
             .marker_scan
             .get_or_init(|| {
@@ -658,7 +658,7 @@ impl Document {
                     .map(|e| {
                         #[cfg(test)]
                         record_marker_scan();
-                        pdfcraft_edit::scan_markers(&e.cos)
+                        werdenspdf_edit::scan_markers(&e.cos)
                     })
                     .unwrap_or_default()
             })
@@ -666,14 +666,14 @@ impl Document {
     }
 
     /// Link annotations, for Edit a PDF ▸ Link.
-    pub fn links(&self) -> &[pdfcraft_annot::links::LinkItem] {
+    pub fn links(&self) -> &[werdenspdf_annot::links::LinkItem] {
         self.links.get_or_init(|| {
             self.editor
                 .as_ref()
                 .map(|e| {
                     #[cfg(test)]
                     record_link_scan();
-                    pdfcraft_annot::links::list(&e.cos)
+                    werdenspdf_annot::links::list(&e.cos)
                 })
                 .unwrap_or_default()
         })
@@ -726,101 +726,101 @@ impl Document {
         let stream = d.crypt_filters.iter().find(|(name, _)| *name == d.stm_f).map(|(_, m)| *m);
         let method = match (d.v, stream) {
             (1..=3, _) if d.length_bits <= 40 => "RC4, 40-bit",
-            (1..=3, _) | (_, Some(pdfcraft_cos::CryptMethod::Rc4)) => "RC4, 128-bit",
-            (_, Some(pdfcraft_cos::CryptMethod::Aes128)) => "AES, 128-bit",
-            (_, Some(pdfcraft_cos::CryptMethod::Aes256)) => "AES, 256-bit",
+            (1..=3, _) | (_, Some(werdenspdf_cos::CryptMethod::Rc4)) => "RC4, 128-bit",
+            (_, Some(werdenspdf_cos::CryptMethod::Aes128)) => "AES, 128-bit",
+            (_, Some(werdenspdf_cos::CryptMethod::Aes256)) => "AES, 256-bit",
             _ => "Attachments only",
         };
         let pending = editor.cos.encryption_changed();
-        let permissions = if pending { pdfcraft_cos::Permissions { owner: false, ..h.permissions() } } else { h.permissions() };
-        Some(SecuritySummary { method: method.into(), owner: h.auth() == pdfcraft_cos::Auth::Owner && !pending, permissions, pending })
+        let permissions = if pending { werdenspdf_cos::Permissions { owner: false, ..h.permissions() } } else { h.permissions() };
+        Some(SecuritySummary { method: method.into(), owner: h.auth() == werdenspdf_cos::Auth::Owner && !pending, permissions, pending })
     }
 
     /// Comment properties of the comment at `(page, index)` (Comment Properties dialog).
-    pub fn comment_props(&self, page: usize, index: usize) -> Option<pdfcraft_annot::Props> {
-        self.editor.as_ref().and_then(|e| pdfcraft_annot::props(&e.cos, page, index))
+    pub fn comment_props(&self, page: usize, index: usize) -> Option<werdenspdf_annot::Props> {
+        self.editor.as_ref().and_then(|e| werdenspdf_annot::props(&e.cos, page, index))
     }
 
     /// A form field's Appearance-tab look (borders, colours, font).
-    pub fn field_look(&self, name: &str) -> Option<pdfcraft_forms::Look> {
+    pub fn field_look(&self, name: &str) -> Option<werdenspdf_forms::Look> {
         let e = self.editor.as_ref()?;
         let f = self.form.iter().find(|f| f.name == name)?;
-        Some(pdfcraft_forms::look(&e.cos, f))
+        Some(werdenspdf_forms::look(&e.cos, f))
     }
 
     /// A check box's or radio button's mark (Field Properties ▸ Options), `None` for other fields.
     pub fn field_check_style(&self, name: &str) -> Option<CheckStyle> {
         let e = self.editor.as_ref()?;
         let f = self.form.iter().find(|f| f.name == name)?;
-        matches!(f.kind, FormFieldKind::CheckBox | FormFieldKind::Radio).then(|| pdfcraft_forms::check_style(&e.cos, f))
+        matches!(f.kind, FormFieldKind::CheckBox | FormFieldKind::Radio).then(|| werdenspdf_forms::check_style(&e.cos, f))
     }
 
     /// Whether text field `name`'s value is cut off by its box at the field's font size (#4018):
     /// the page (0-based) of the first widget that cuts it, and how.
-    pub fn field_overflow(&self, name: &str) -> Option<(Option<usize>, pdfcraft_forms::appearance::Overflow)> {
+    pub fn field_overflow(&self, name: &str) -> Option<(Option<usize>, werdenspdf_forms::appearance::Overflow)> {
         let e = self.editor.as_ref()?;
         let f = self.form.iter().find(|f| f.name == name)?;
-        f.widgets.iter().find_map(|w| pdfcraft_forms::appearance::value_overflow(&e.cos, f, w).map(|o| (w.page, o)))
+        f.widgets.iter().find_map(|w| werdenspdf_forms::appearance::value_overflow(&e.cos, f, w).map(|o| (w.page, o)))
     }
 
     /// Remove Hidden Information: what each category would remove.
     pub fn hidden_info(&self) -> Vec<(Hidden, usize)> {
-        self.editor.as_ref().map(|e| pdfcraft_redact::sanitize::scan(&e.cos)).unwrap_or_default()
+        self.editor.as_ref().map(|e| werdenspdf_redact::sanitize::scan(&e.cos)).unwrap_or_default()
     }
 
     /// [`Self::hidden_info`] for the categories in `which` alone, without the reading the others
-    /// need (see [`pdfcraft_redact::sanitize::scan_only`]).
+    /// need (see [`werdenspdf_redact::sanitize::scan_only`]).
     pub fn hidden_info_of(&self, which: &[Hidden]) -> Vec<(Hidden, usize)> {
-        self.editor.as_ref().map(|e| pdfcraft_redact::sanitize::scan_only(&e.cos, which)).unwrap_or_default()
+        self.editor.as_ref().map(|e| werdenspdf_redact::sanitize::scan_only(&e.cos, which)).unwrap_or_default()
     }
 
     /// Verification: faux redactions (opaque covers over extractable text) and redaction
     /// marks that were never applied. Fails closed: any read error is returned, never an
     /// empty list.
-    pub fn audit_redactions(&self) -> Result<Vec<pdfcraft_audit::AuditFinding>, String> {
+    pub fn audit_redactions(&self) -> Result<Vec<werdenspdf_audit::AuditFinding>, String> {
         let editor = self.editor.as_ref().ok_or("the document can't be read")?;
-        pdfcraft_audit::audit_redactions(&editor.cos).map_err(|e| e.to_string())
+        werdenspdf_audit::audit_redactions(&editor.cos).map_err(|e| e.to_string())
     }
 
     /// Every page's media, crop, bleed, trim and art boxes (user space), for Set Page Boxes.
     pub fn page_boxes(&self) -> Vec<[[f64; 4]; 5]> {
-        self.editor.as_ref().and_then(|e| pdfcraft_organize::page_boxes(&e.cos).ok()).unwrap_or_default()
+        self.editor.as_ref().and_then(|e| werdenspdf_organize::page_boxes(&e.cos).ok()).unwrap_or_default()
     }
 
     /// The page-defined bleed, trim and art boxes in user space, without fallback boxes.
     pub fn defined_page_boxes(&self) -> Vec<[Option<[f64; 4]>; 3]> {
-        self.editor.as_ref().and_then(|e| pdfcraft_organize::defined_page_boxes(&e.cos).ok()).unwrap_or_default()
+        self.editor.as_ref().and_then(|e| werdenspdf_organize::defined_page_boxes(&e.cos).ok()).unwrap_or_default()
     }
 
     /// Every page's `/UserUnit`: points per user-space unit, read as Acrobat reads it (1 when absent or invalid).
     pub fn page_user_units(&self) -> Vec<f64> {
-        self.editor.as_ref().map(|e| pdfcraft_model::pages(&e.cos).iter().map(|p| p.user_unit(&e.cos)).collect()).unwrap_or_default()
+        self.editor.as_ref().map(|e| werdenspdf_model::pages(&e.cos).iter().map(|p| p.user_unit(&e.cos)).collect()).unwrap_or_default()
     }
 
     /// Page `page`'s `/UserUnit` (see [`Self::page_user_units`]); 1 when there is no such page.
     pub fn page_user_unit(&self, page: usize) -> f64 {
         let Some(e) = self.editor.as_ref() else { return 1.0 };
-        pdfcraft_model::page_at(&e.cos, page).map_or(1.0, |p| p.user_unit(&e.cos))
+        werdenspdf_model::page_at(&e.cos, page).map_or(1.0, |p| p.user_unit(&e.cos))
     }
 
     /// Current value of a document-information entry (Title, Author, …).
     pub fn info_value(&self, key: &str) -> Option<String> {
-        self.editor.as_ref().and_then(|e| pdfcraft_organize::info(&e.cos, key))
+        self.editor.as_ref().and_then(|e| werdenspdf_organize::info(&e.cos, key))
     }
 
     /// Whether the document information has an entry `key`, of any type, listed or not.
     pub fn has_info(&self, key: &str) -> bool {
-        self.editor.as_ref().is_some_and(|e| pdfcraft_organize::has_info(&e.cos, key))
+        self.editor.as_ref().is_some_and(|e| werdenspdf_organize::has_info(&e.cos, key))
     }
 
     /// The custom document properties as they are now (name, text), Document Properties ▸ Custom.
     pub fn custom_info(&self) -> Vec<(String, String)> {
-        self.editor.as_ref().map(|e| pdfcraft_organize::custom_info(&e.cos)).unwrap_or_default()
+        self.editor.as_ref().map(|e| werdenspdf_organize::custom_info(&e.cos)).unwrap_or_default()
     }
 
     /// The page templates as they are now: the hidden ones, then the named visible pages (#1429).
-    pub fn templates(&self) -> Vec<pdfcraft_organize::Template> {
-        self.editor.as_ref().map(|e| pdfcraft_organize::templates(&e.cos)).unwrap_or_default()
+    pub fn templates(&self) -> Vec<werdenspdf_organize::Template> {
+        self.editor.as_ref().map(|e| werdenspdf_organize::templates(&e.cos)).unwrap_or_default()
     }
 
     /// The name shown on the tab and window: the document title when the document asks for it
@@ -828,8 +828,8 @@ impl Document {
     pub fn display_name(&self) -> String {
         self.editor
             .as_ref()
-            .filter(|e| pdfcraft_organize::displays_doc_title(&e.cos))
-            .and_then(|e| pdfcraft_organize::info(&e.cos, "Title"))
+            .filter(|e| werdenspdf_organize::displays_doc_title(&e.cos))
+            .and_then(|e| werdenspdf_organize::info(&e.cos, "Title"))
             .map(|t| t.trim().to_owned())
             .filter(|t| !t.is_empty() && !is_placeholder_title(t))
             .unwrap_or_else(|| self.name.clone())
@@ -853,7 +853,7 @@ impl Document {
     }
 
     /// Objects of the file that could not be read and read as null, one line each (see
-    /// [`pdfcraft_cos::Document::unreadable_objects`]): only those read so far.
+    /// [`werdenspdf_cos::Document::unreadable_objects`]): only those read so far.
     pub fn unreadable_objects(&self) -> Vec<String> {
         self.editor.as_ref().map(|e| e.cos.unreadable_objects()).unwrap_or_default()
     }
@@ -870,9 +870,9 @@ pub(crate) fn is_placeholder_title(title: &str) -> bool {
 }
 
 /// What is displayed: the working file plus, in memory only and never saved, the appearances
-/// PdfCraft draws for comments that have none ([`pdfcraft_annot::with_missing_appearances`]) and
+/// Werdens PDF draws for comments that have none ([`werdenspdf_annot::with_missing_appearances`]) and
 /// for form fields the file leaves to the viewer (#3470), and the signature states drawn into
-/// named-layer signature appearances ([`pdfcraft_sign::show_status_layers`]). The working file is
+/// named-layer signature appearances ([`werdenspdf_sign::show_status_layers`]). The working file is
 /// unchanged, and so is everything that reads it (saving, signatures, …). Image and text exports
 /// and Print as Image read these bytes, so they show the page as displayed; validation badges
 /// belong to the viewer and never enter them.
@@ -890,20 +890,20 @@ pub(crate) fn display_bytes(
         sig.verdict_shown = false;
     }
     let Some(e) = editor else { return bytes.clone() };
-    let comments = pdfcraft_annot::with_missing_appearances_cached(&e.cos, &mut e.appearances);
-    let fields = pdfcraft_forms::with_field_appearances_cached(comments.as_ref().unwrap_or(&e.cos), &mut e.field_appearances);
+    let comments = werdenspdf_annot::with_missing_appearances_cached(&e.cos, &mut e.appearances);
+    let fields = werdenspdf_forms::with_field_appearances_cached(comments.as_ref().unwrap_or(&e.cos), &mut e.field_appearances);
     if let Some(mut display) = fields.or(comments) {
         // Written whether or not a signature changed: the copy exists for the comments and fields.
-        let _ = pdfcraft_sign::show_status_layers(&mut display, signatures, captions);
+        let _ = werdenspdf_sign::show_status_layers(&mut display, signatures, captions);
         return write_display_copy(e, bytes, &display, signatures);
     }
     // No comment or field needed an appearance, so there is no copy yet: build one only when a
     // signature's state would change it.
-    if !pdfcraft_sign::has_status_layers(&e.cos, signatures) {
+    if !werdenspdf_sign::has_status_layers(&e.cos, signatures) {
         return bytes.clone();
     }
     let mut display = e.cos.clone();
-    if !pdfcraft_sign::show_status_layers(&mut display, signatures, captions) {
+    if !werdenspdf_sign::show_status_layers(&mut display, signatures, captions) {
         return bytes.clone();
     }
     write_display_copy(e, bytes, &display, signatures)
@@ -915,7 +915,7 @@ pub(crate) fn display_bytes(
 pub(crate) fn write_display_copy(
     e: &mut Editor,
     bytes: &Arc<Vec<u8>>,
-    display: &pdfcraft_cos::Document,
+    display: &werdenspdf_cos::Document,
     signatures: &mut [SignatureInfo],
 ) -> Arc<Vec<u8>> {
     match write_incremental(display, &SaveOptions::default()) {
@@ -934,11 +934,11 @@ pub(crate) fn write_display_copy(
 }
 
 /// `doc` as the reader shows it: comments without an appearance stream drawn
-/// (`pdfcraft_annot::with_missing_appearances`) and form fields drawn from their values where the
+/// (`werdenspdf_annot::with_missing_appearances`) and form fields drawn from their values where the
 /// file leaves that to the viewer. `None` when `doc` needs neither. The vector print draws from
 /// this copy too, so what prints is what the page shows (#371, #3475 draw them for display only).
-pub(crate) fn as_displayed(doc: &pdfcraft_cos::Document) -> Option<pdfcraft_cos::Document> {
-    with_field_appearances(pdfcraft_annot::with_missing_appearances(doc), doc)
+pub(crate) fn as_displayed(doc: &werdenspdf_cos::Document) -> Option<werdenspdf_cos::Document> {
+    with_field_appearances(werdenspdf_annot::with_missing_appearances(doc), doc)
 }
 
 /// Carry the marks across a revalidation that leaves the display copy alone, when it may: only
@@ -957,20 +957,20 @@ pub(crate) fn carry_verdict_marks(previous: &[SignatureInfo], next: &mut [Signat
 
 /// `comments` (the display copy with comment appearances, if it needed any; else the document
 /// itself) with its form fields drawn from their values where the file leaves that to the viewer.
-fn with_field_appearances(comments: Option<pdfcraft_cos::Document>, doc: &pdfcraft_cos::Document) -> Option<pdfcraft_cos::Document> {
-    pdfcraft_forms::with_field_appearances(comments.as_ref().unwrap_or(doc)).or(comments)
+fn with_field_appearances(comments: Option<werdenspdf_cos::Document>, doc: &werdenspdf_cos::Document) -> Option<werdenspdf_cos::Document> {
+    werdenspdf_forms::with_field_appearances(comments.as_ref().unwrap_or(doc)).or(comments)
 }
 
 /// The reader shows the same pages in `a` and `b`: count, displayed size and rotation.
-pub(crate) fn same_pages(a: &[pdfcraft_render::PageInfo], b: &[pdfcraft_render::PageInfo]) -> bool {
+pub(crate) fn same_pages(a: &[werdenspdf_render::PageInfo], b: &[werdenspdf_render::PageInfo]) -> bool {
     a.len() == b.len()
         && a.iter().zip(b).all(|(x, y)| (x.width - y.width).abs() < 0.01 && (x.height - y.height).abs() < 0.01 && x.rotation == y.rotation)
 }
 
 /// Each document-information field of `info` with its value in `cos` (`/Info`, else XMP), read
 /// the way the full inspection reads them: NULs and spaces trimmed, empty is none.
-pub(crate) fn info_fields<'a>(info: &'a mut DocInfo, cos: &pdfcraft_cos::Document) -> [(&'a mut Option<String>, Option<String>); 6] {
-    let read = |key| pdfcraft_organize::info(cos, key).map(|v| v.trim_matches('\0').trim().to_string()).filter(|v| !v.is_empty());
+pub(crate) fn info_fields<'a>(info: &'a mut DocInfo, cos: &werdenspdf_cos::Document) -> [(&'a mut Option<String>, Option<String>); 6] {
+    let read = |key| werdenspdf_organize::info(cos, key).map(|v| v.trim_matches('\0').trim().to_string()).filter(|v| !v.is_empty());
     [
         (&mut info.title, read("Title")),
         (&mut info.author, read("Author")),
@@ -981,7 +981,7 @@ pub(crate) fn info_fields<'a>(info: &'a mut DocInfo, cos: &pdfcraft_cos::Documen
     ]
 }
 
-/// The copy PDFCraft displays when opening `bytes` with no trusted certificates and English
+/// The copy Werdens PDF displays when opening `bytes` with no trusted certificates and English
 /// captions ([`display_bytes`]): appearances drawn, in memory only, for comments that have none
 /// and form fields the file leaves to the viewer, and the state of each named-layer signature.
 /// Render paths outside the app, such as the CLI, use this so their page images agree with the app
@@ -989,16 +989,16 @@ pub(crate) fn info_fields<'a>(info: &'a mut DocInfo, cos: &pdfcraft_cos::Documen
 /// unparseable file, a write failure or a parser panic gives back the original bytes.
 pub fn display_bytes_for(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Arc<Vec<u8>> {
     guard(|| {
-        let cos = pdfcraft_cos::Document::open_with_password(bytes.clone(), password).ok()?;
-        let mut signatures = signatures_of(&cos, &bytes, &TrustStore::default(), &pdfcraft_sign::DigestCache::default());
-        let layered = pdfcraft_sign::has_status_layers(&cos, &signatures);
+        let cos = werdenspdf_cos::Document::open_with_password(bytes.clone(), password).ok()?;
+        let mut signatures = signatures_of(&cos, &bytes, &TrustStore::default(), &werdenspdf_sign::DigestCache::default());
+        let layered = werdenspdf_sign::has_status_layers(&cos, &signatures);
         let (mut display, added) = match as_displayed(&cos) {
             Some(display) => (display, true),
             None if layered => (cos, false),
             None => return None,
         };
         // As in the app, a layer recognised but not drawn after all makes no copy.
-        let drawn = layered && pdfcraft_sign::show_status_layers(&mut display, &mut signatures, &StatusCaptions::default());
+        let drawn = layered && werdenspdf_sign::show_status_layers(&mut display, &mut signatures, &StatusCaptions::default());
         if !(added || drawn) {
             return None;
         }
@@ -1018,12 +1018,12 @@ pub fn display_bytes_for(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Arc<Vec
 pub fn render_password_for(bytes: Arc<Vec<u8>>, password: Option<&str>) -> Option<String> {
     let password = password?;
     let recovered =
-        guard(|| pdfcraft_cos::Document::open_with_password(bytes, Some(password)).ok().and_then(|d| recovered_render_password(&d))).ok().flatten();
+        guard(|| werdenspdf_cos::Document::open_with_password(bytes, Some(password)).ok().and_then(|d| recovered_render_password(&d))).ok().flatten();
     Some(recovered.unwrap_or_else(|| password.to_owned()))
 }
 
 /// The user password owner authentication recovered from an R2–R4 `cos`, as the renderer takes it.
-pub(crate) fn recovered_render_password(cos: &pdfcraft_cos::Document) -> Option<String> {
+pub(crate) fn recovered_render_password(cos: &werdenspdf_cos::Document) -> Option<String> {
     cos.security().and_then(|s| s.recovered_user_password()).map(|user| renderer_password(&user))
 }
 
@@ -1039,21 +1039,21 @@ pub(crate) fn recovered_render_password(cos: &pdfcraft_cos::Document) -> Option<
 /// text is extracted, and a glyph still mostly inside a mark fails the edit: the caller keeps
 /// the document as it was.
 pub(crate) fn shown_under_redactions(
-    after: &pdfcraft_cos::Document,
-    marks: &[(pdfcraft_cos::ObjRef, pdfcraft_redact::Mark)],
-    overlays: &[pdfcraft_cos::ObjRef],
+    after: &werdenspdf_cos::Document,
+    marks: &[(werdenspdf_cos::ObjRef, werdenspdf_redact::Mark)],
+    overlays: &[werdenspdf_cos::ObjRef],
     password: Option<&str>,
 ) -> Result<(), EditError> {
-    use pdfcraft_cos::Object;
-    use pdfcraft_redact::RedactError;
+    use werdenspdf_cos::Object;
+    use werdenspdf_redact::RedactError;
     let mut shown = after.clone();
-    let model = pdfcraft_model::pages(&shown);
+    let model = werdenspdf_model::pages(&shown);
     // A batch can move pages after the marks were collected: a mark is found by the page object it
     // was placed on, not by the index that page had when it was drawn. A page the batch deleted
     // takes its marks with it, so they are not checked against whatever page now holds the index.
     // One index, built once: each mark is resolved against it instead of scanning every page,
     // and the marks are grouped by resolved page in the same pass.
-    let mut index: std::collections::HashMap<pdfcraft_cos::ObjRef, usize> = std::collections::HashMap::new();
+    let mut index: std::collections::HashMap<werdenspdf_cos::ObjRef, usize> = std::collections::HashMap::new();
     for (i, p) in model.iter().enumerate() {
         index.entry(p.obj).or_insert(i);
     }
@@ -1079,7 +1079,7 @@ pub(crate) fn shown_under_redactions(
     let bytes = Arc::new(write_incremental(&shown, &SaveOptions::default()).map_err(|e| EditError::Write(e.to_string()))?);
     // Page geometry comes from the document as it is now written: a page moved earlier in the batch
     // brings its own size and rotation with it.
-    let pages = pdfcraft_render::inspect(bytes.clone(), password).map_err(|e| EditError::Write(e.to_string()))?.pages;
+    let pages = werdenspdf_render::inspect(bytes.clone(), password).map_err(|e| EditError::Write(e.to_string()))?.pages;
     // The model counts one entry per `/Kids` entry; the renderer one per page it draws. If they
     // disagree, a mark's index could land on another page's text, and the check cannot confirm
     // the redaction.
@@ -1087,10 +1087,10 @@ pub(crate) fn shown_under_redactions(
         return Err(RedactError::AmbiguousPages.into());
     }
     let config = RenderConfig { password: password.map(Arc::from), ..Default::default() };
-    let mut renderer = pdfcraft_render::PageRenderer::new(bytes, config);
+    let mut renderer = werdenspdf_render::PageRenderer::new(bytes, config);
     let mut residue = 0;
     for &pi in &marked {
-        let request = pdfcraft_render::RenderRequest { page: pi, kind: pdfcraft_render::RequestKind::Text, scale: 1.0, ..Default::default() };
+        let request = werdenspdf_render::RenderRequest { page: pi, kind: werdenspdf_render::RequestKind::Text, scale: 1.0, ..Default::default() };
         // A page that cannot be read back cannot be confirmed clean.
         let (Some(info), Some(text)) = (pages.get(pi), renderer.render(request).text) else { return Err(RedactError::Unreadable(pi + 1).into()) };
         let rects = rects_of.get(&pi).cloned().unwrap_or_default();

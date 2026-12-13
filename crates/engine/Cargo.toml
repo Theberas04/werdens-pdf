@@ -1,6 +1,6 @@
 [package]
-name = "pdfcraft-engine"
-description = "PdfCraft engine façade: session, documents, command/tool catalogue"
+name = "werdenspdf-engine"
+description = "Werdens PDF engine façade: session, documents, command/tool catalogue"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -12,32 +12,32 @@ workspace = true
 craft-docpath = { workspace = true }
 craft-font-catalog = { workspace = true }
 craft-image-codecs = { workspace = true }
-pdfcraft-measure = { workspace = true }
+werdenspdf-measure = { workspace = true }
 image = { version = "0.25", default-features = false }
-pdfcraft-render = { workspace = true }
-pdfcraft-cos = { workspace = true }
-pdfcraft-organize = { workspace = true }
-pdfcraft-annot = { workspace = true }
-pdfcraft-forms = { workspace = true }
-pdfcraft-xfa = { workspace = true }
-pdfcraft-edit = { workspace = true }
-pdfcraft-content = { workspace = true }
-pdfcraft-audit = { workspace = true }
-pdfcraft-redact = { workspace = true }
-pdfcraft-print = { workspace = true }
-pdfcraft-xfdf = { workspace = true }
-pdfcraft-sign = { workspace = true }
-pdfcraft-optimize = { workspace = true }
-pdfcraft-a11y = { workspace = true }
-pdfcraft-ocr = { workspace = true }
-pdfcraft-js = { workspace = true }
-pdfcraft-compare = { workspace = true }
-pdfcraft-preflight = { workspace = true }
-pdfcraft-export = { workspace = true }
-pdfcraft-fonts = { workspace = true }
-pdfcraft-create = { workspace = true }
-pdfcraft-model = { workspace = true }
-pdfcraft-geom = { workspace = true }
+werdenspdf-render = { workspace = true }
+werdenspdf-cos = { workspace = true }
+werdenspdf-organize = { workspace = true }
+werdenspdf-annot = { workspace = true }
+werdenspdf-forms = { workspace = true }
+werdenspdf-xfa = { workspace = true }
+werdenspdf-edit = { workspace = true }
+werdenspdf-content = { workspace = true }
+werdenspdf-audit = { workspace = true }
+werdenspdf-redact = { workspace = true }
+werdenspdf-print = { workspace = true }
+werdenspdf-xfdf = { workspace = true }
+werdenspdf-sign = { workspace = true }
+werdenspdf-optimize = { workspace = true }
+werdenspdf-a11y = { workspace = true }
+werdenspdf-ocr = { workspace = true }
+werdenspdf-js = { workspace = true }
+werdenspdf-compare = { workspace = true }
+werdenspdf-preflight = { workspace = true }
+werdenspdf-export = { workspace = true }
+werdenspdf-fonts = { workspace = true }
+werdenspdf-create = { workspace = true }
+werdenspdf-model = { workspace = true }
+werdenspdf-geom = { workspace = true }
 thiserror = { workspace = true }
 # Already in the graph (url and idna through webbrowser, icu_properties through boa): they show
 # the host of a document's link the way the browser reads it (links::display_host).
@@ -64,6 +64,6 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 # Synthetic printer profiles for the app-managed print colour tests.
 craft-cms = { workspace = true }
 craft-tiff = { workspace = true }
-pdfcraft-testkit = { workspace = true }
+werdenspdf-testkit = { workspace = true }
 # JBIG2 fixtures (`encode_jbig2_generic`).
-pdfcraft-filters = { workspace = true }
+werdenspdf-filters = { workspace = true }

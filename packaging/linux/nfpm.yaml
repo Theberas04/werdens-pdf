@@ -15,7 +15,7 @@ release: ${RELEASE}
 section: graphics
 priority: optional
 maintainer: ${WERDENSPDF_MAINTAINER}
-vendor: Learning Machines LLC
+vendor: Werdens Media
 homepage: https://github.com/Theberas04/werdens-pdf
 license: MIT OR Apache-2.0
 description: |-

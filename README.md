@@ -41,9 +41,11 @@ Het icoon en het woordmerk zijn eigen werk van Werdens Media, getraceerd uit het
 Media-logo, en worden gegenereerd met `tools/make_brand.py`. De rebrand zelf is reproduceerbaar
 met `tools/rebrand.py` (idempotent).
 
-## Gerelateerde projecten
+## Herkomst van onderdelen
 
-Bekeken als inspiratie voor de functielijst; er is geen code uit dat project overgenomen.
+Dit is eigen werk van Werdens Media; er is geen code, tekst of asset uit andere projecten overgenomen. Genoemd ter vergelijking (niet overgenomen): Stirling-Tools/Stirling-PDF.
+
+Onderstaande projecten zijn alleen ter vergelijking bekeken en zijn geen overgenomen werk:
 
 - [Stirling-Tools/Stirling-PDF](https://github.com/Stirling-Tools/Stirling-PDF) — zelf-gehoste PDF-toolkit: samenvoegen, splitsen, OCR, formulieren invullen en ondertekenen. Goed referentiepunt voor wat een PDF-programma nog meer kan.
 
